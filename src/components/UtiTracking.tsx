@@ -689,9 +689,6 @@ export default function UtiTracking({
           <h2 className="font-display text-2xl font-semibold text-[#2f1f27]">
             ติดตาม UTI
           </h2>
-          <p className="mt-1 text-sm text-[#7f6372]">
-            บันทึกการคัดกรอง UA, Vaginal inf., PV และอายุครรภ์ · ตาราง tblscreenpre
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5">

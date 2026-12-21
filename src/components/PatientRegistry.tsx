@@ -409,9 +409,6 @@ export default function PatientRegistry({
           <h2 className="font-display text-2xl font-semibold text-[#2f1f27]">
             ทะเบียนบุคคล
           </h2>
-          <p className="mt-1 text-sm text-[#7f6372]">
-            จัดการรายชื่อผู้รับบริการ ข้อมูล HN กำหนดคลอด (EDC) และสรุปผลการคลอด · ตาราง tblgen
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5">

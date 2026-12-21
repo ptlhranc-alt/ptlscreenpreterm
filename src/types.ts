@@ -26,7 +26,8 @@ export interface ScreeningRecord {
   ga: number | string | null;
   gaday: number | string | null;
   ua: 'มีอาการ' | 'ไม่มีอาการ' | '' | null;
-  resultua: 'post' | 'neg' | '' | null;
+  chkua: 'ตรวจ' | 'ไม่ตรวจ' | '' | null;
+  resultua: 'post' | 'neg' | 'ไม่ระบุ' | '' | null;
   treat: 'รักษา' | 'ไม่รักษา' | '' | null;
   vinfect: 'infect' | 'ไม่infect' | '' | null;
   pv: 'ทำ' | 'ไม่ทำ' | '' | null;

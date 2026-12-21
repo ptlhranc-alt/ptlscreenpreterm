@@ -42,7 +42,8 @@ interface ScreeningFormState {
   ga: string;
   gaday: string;
   ua: 'มีอาการ' | 'ไม่มีอาการ';
-  resultua: 'post' | 'neg';
+  chkua: 'ตรวจ' | 'ไม่ตรวจ';
+  resultua: 'post' | 'neg' | 'ไม่ระบุ';
   treat: 'รักษา' | 'ไม่รักษา';
   vinfect: 'infect' | 'ไม่infect';
   pv: 'ทำ' | 'ไม่ทำ';
@@ -56,7 +57,8 @@ const createEmptyForm = (): ScreeningFormState => ({
   ga: '',
   gaday: '',
   ua: 'ไม่มีอาการ',
-  resultua: 'neg',
+  chkua: 'ตรวจ',
+  resultua: 'ไม่ระบุ',
   treat: 'รักษา',
   vinfect: 'infect',
   pv: 'ไม่ทำ',
@@ -155,7 +157,13 @@ export default function UtiTracking({
       ga: record.ga === null || record.ga === undefined ? '' : String(record.ga),
       gaday: record.gaday === null || record.gaday === undefined ? '' : String(record.gaday),
       ua: record.ua === 'มีอาการ' ? 'มีอาการ' : 'ไม่มีอาการ',
-      resultua: record.resultua === 'post' ? 'post' : 'neg',
+      chkua: record.chkua === 'ไม่ตรวจ' ? 'ไม่ตรวจ' : 'ตรวจ',
+      resultua:
+        record.resultua === 'post'
+          ? 'post'
+          : record.resultua === 'neg'
+            ? 'neg'
+            : 'ไม่ระบุ',
       treat: record.treat === 'ไม่รักษา' ? 'ไม่รักษา' : 'รักษา',
       vinfect: record.vinfect === 'ไม่infect' ? 'ไม่infect' : 'infect',
       pv: record.pv === 'ทำ' ? 'ทำ' : 'ไม่ทำ',
@@ -225,9 +233,11 @@ export default function UtiTracking({
       ga: gaVal,
       gaday: gaDayVal,
       ua: form.ua,
-      resultua: form.resultua,
-      // When resultua === "neg", treat is hidden and cleared
-      treat: form.resultua === 'neg' ? null : form.treat,
+      chkua: form.chkua,
+      // When chkua === "ไม่ตรวจ", resultua and treat are hidden and cleared
+      resultua: form.chkua === 'ไม่ตรวจ' ? null : form.resultua,
+      // When chkua === "ไม่ตรวจ" or resultua is "neg" / "ไม่ระบุ", treat is hidden and cleared
+      treat: form.chkua === 'ไม่ตรวจ' || form.resultua !== 'post' ? null : form.treat,
       vinfect: form.vinfect,
       pv: form.pv,
       treatinfect: form.treatinfect,
@@ -493,7 +503,7 @@ export default function UtiTracking({
               2. การคัดกรอง UA และผลตรวจปัสสาวะ
             </h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               <div>
                 <label htmlFor="s-ua" className="block text-sm font-medium text-[#593f4c] mb-1.5">
                   UA
@@ -512,24 +522,53 @@ export default function UtiTracking({
               </div>
 
               <div>
-                <label htmlFor="s-resultua" className="block text-sm font-medium text-[#593f4c] mb-1.5">
-                  ผลUA
+                <label htmlFor="s-chkua" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  การตรวจUA
                 </label>
                 <select
-                  id="s-resultua"
-                  value={form.resultua}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, resultua: e.target.value as 'post' | 'neg' }))
-                  }
+                  id="s-chkua"
+                  value={form.chkua}
+                  onChange={(e) => {
+                    const nextChk = e.target.value as 'ตรวจ' | 'ไม่ตรวจ';
+                    setForm((f) => ({
+                      ...f,
+                      chkua: nextChk,
+                      resultua: nextChk === 'ไม่ตรวจ' ? 'ไม่ระบุ' : f.resultua,
+                    }));
+                  }}
                   className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
                 >
-                  <option value="post">post</option>
-                  <option value="neg">neg</option>
+                  <option value="ตรวจ">ตรวจ</option>
+                  <option value="ไม่ตรวจ">ไม่ตรวจ</option>
                 </select>
               </div>
 
-              {/* Conditional treat field: hidden when resultua === "neg" */}
-              {form.resultua !== 'neg' && (
+              {/* Hidden when chkua === "ไม่ตรวจ" */}
+              {form.chkua !== 'ไม่ตรวจ' && (
+                <div>
+                  <label htmlFor="s-resultua" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                    ผลUA
+                  </label>
+                  <select
+                    id="s-resultua"
+                    value={form.resultua}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        resultua: e.target.value as 'post' | 'neg' | 'ไม่ระบุ',
+                      }))
+                    }
+                    className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                  >
+                    <option value="ไม่ระบุ">ไม่ระบุ</option>
+                    <option value="post">post</option>
+                    <option value="neg">neg</option>
+                  </select>
+                </div>
+              )}
+
+              {/* Conditional treat field: hidden when chkua === "ไม่ตรวจ" or resultua !== "post" */}
+              {form.chkua !== 'ไม่ตรวจ' && form.resultua === 'post' && (
                 <div>
                   <label htmlFor="s-treat" className="block text-sm font-medium text-[#593f4c] mb-1.5">
                     การรักษาUA
@@ -783,6 +822,7 @@ export default function UtiTracking({
                     <th className="py-3 px-2.5 whitespace-nowrap">ชื่อ - นามสกุล</th>
                     <th className="py-3 px-2.5 whitespace-nowrap">GA</th>
                     <th className="py-3 px-2.5 whitespace-nowrap">UA</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">การตรวจUA</th>
                     <th className="py-3 px-2.5 whitespace-nowrap">ผลUA</th>
                     <th className="py-3 px-2.5 whitespace-nowrap">การรักษาUA</th>
                     <th className="py-3 px-2.5 whitespace-nowrap">Vaginal inf.</th>
@@ -818,17 +858,22 @@ export default function UtiTracking({
                       <td className="py-3 px-2.5 text-[#593f4c] whitespace-nowrap">
                         {s.ua || '—'}
                       </td>
+                      <td className="py-3 px-2.5 text-[#593f4c] whitespace-nowrap">
+                        {s.chkua || '—'}
+                      </td>
                       <td className="py-3 px-2.5 whitespace-nowrap">
-                        {s.resultua === 'post' ? (
+                        {s.chkua === 'ไม่ตรวจ' ? (
+                          <span className="text-[#a08694]">—</span>
+                        ) : s.resultua === 'post' ? (
                           <span className="font-semibold text-[#c83e63]">post</span>
                         ) : s.resultua === 'neg' ? (
                           <span className="font-medium text-[#1e846b]">neg</span>
                         ) : (
-                          <span className="text-[#a08694]">—</span>
+                          <span className="text-[#8e7482]">{s.resultua || 'ไม่ระบุ'}</span>
                         )}
                       </td>
                       <td className="py-3 px-2.5 text-[#593f4c] whitespace-nowrap">
-                        {s.resultua === 'neg' ? '—' : s.treat || '—'}
+                        {s.chkua === 'ไม่ตรวจ' || s.resultua !== 'post' ? '—' : s.treat || '—'}
                       </td>
                       <td className="py-3 px-2.5 whitespace-nowrap">
                         {s.vinfect === 'infect' ? (
@@ -916,14 +961,24 @@ export default function UtiTracking({
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#593f4c]">
                     <span>UA: {s.ua || '—'}</span>
                     <span aria-hidden="true">·</span>
-                    <span
-                      className={
-                        s.resultua === 'post' ? 'font-semibold text-[#c83e63]' : 'text-[#1e846b]'
-                      }
-                    >
-                      ผลUA: {s.resultua || '—'}
-                    </span>
-                    {s.resultua !== 'neg' && (
+                    <span>การตรวจUA: {s.chkua || '—'}</span>
+                    {s.chkua !== 'ไม่ตรวจ' && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            s.resultua === 'post'
+                              ? 'font-semibold text-[#c83e63]'
+                              : s.resultua === 'neg'
+                                ? 'text-[#1e846b]'
+                                : 'text-[#8e7482]'
+                          }
+                        >
+                          ผลUA: {s.resultua || 'ไม่ระบุ'}
+                        </span>
+                      </>
+                    )}
+                    {s.chkua !== 'ไม่ตรวจ' && s.resultua === 'post' && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span>รักษาUA: {s.treat || '—'}</span>

@@ -209,6 +209,7 @@ export default function ReportsDashboard({
 
     // 2. Visit-level stats from tblscreenpre
     const uaCounts: Record<string, number> = {};
+    const chkuaCounts: Record<string, number> = {};
     const resultUaCounts: Record<string, number> = {};
     const treatCounts: Record<string, number> = {};
     const vinfectCounts: Record<string, number> = {};
@@ -254,18 +255,33 @@ export default function ReportsDashboard({
       uaCounts[uaVal] = (uaCounts[uaVal] || 0) + 1;
       recordCross('UA', uaVal, outcome);
 
-      const resUaVal = s.resultua === 'post' ? 'post' : s.resultua === 'neg' ? 'neg' : 'ไม่ระบุ';
+      const chkUaVal = s.chkua === 'ตรวจ' ? 'ตรวจ' : s.chkua === 'ไม่ตรวจ' ? 'ไม่ตรวจ' : 'ไม่ระบุ';
+      chkuaCounts[chkUaVal] = (chkuaCounts[chkUaVal] || 0) + 1;
+      recordCross('การตรวจUA', chkUaVal, outcome);
+
+      const resUaVal =
+        s.chkua === 'ไม่ตรวจ'
+          ? 'ไม่ตรวจUA'
+          : s.resultua === 'post'
+            ? 'post'
+            : s.resultua === 'neg'
+              ? 'neg'
+              : 'ไม่ระบุ';
       resultUaCounts[resUaVal] = (resultUaCounts[resUaVal] || 0) + 1;
       recordCross('ผลUA', resUaVal, outcome);
 
       const treatVal =
-        s.resultua === 'neg'
-          ? 'neg (ไม่ต้องรักษา)'
-          : s.treat === 'รักษา'
-            ? 'รักษา'
-            : s.treat === 'ไม่รักษา'
-              ? 'ไม่รักษา'
-              : 'ไม่ระบุ';
+        s.chkua === 'ไม่ตรวจ'
+          ? 'ไม่ตรวจUA'
+          : s.resultua === 'neg'
+            ? 'neg (ไม่ต้องรักษา)'
+            : s.resultua !== 'post'
+              ? 'ไม่ระบุผลUA'
+              : s.treat === 'รักษา'
+                ? 'รักษา'
+                : s.treat === 'ไม่รักษา'
+                  ? 'ไม่รักษา'
+                  : 'ไม่ระบุ';
       treatCounts[treatVal] = (treatCounts[treatVal] || 0) + 1;
       if (s.resultua === 'post') {
         recordCross('การรักษาUA (เฉพาะ post)', s.treat === 'รักษา' ? 'รักษา' : s.treat === 'ไม่รักษา' ? 'ไม่รักษา' : 'ไม่ระบุ', outcome);
@@ -310,8 +326,9 @@ export default function ReportsDashboard({
       buildGroup('age', 'ช่วงอายุ (age)', 'ราย', [...AGE_BUCKETS], ageCounts),
       buildGroup('totalresult', 'สรุปคลอด (totalresult)', 'ราย', ['pre term', 'term', 'ยังไม่ระบุ'], totalResultCounts),
       buildGroup('ua', 'อาการ UA (ua)', 'ครั้ง', ['มีอาการ', 'ไม่มีอาการ', 'ไม่ระบุ'], uaCounts),
-      buildGroup('resultua', 'ผล UA (resultua)', 'ครั้ง', ['post', 'neg', 'ไม่ระบุ'], resultUaCounts),
-      buildGroup('treat', 'การรักษา UA (treat)', 'ครั้ง', ['รักษา', 'ไม่รักษา', 'neg (ไม่ต้องรักษา)', 'ไม่ระบุ'], treatCounts),
+      buildGroup('chkua', 'การตรวจ UA (chkua)', 'ครั้ง', ['ตรวจ', 'ไม่ตรวจ', 'ไม่ระบุ'], chkuaCounts),
+      buildGroup('resultua', 'ผล UA (resultua)', 'ครั้ง', ['post', 'neg', 'ไม่ระบุ', 'ไม่ตรวจUA'], resultUaCounts),
+      buildGroup('treat', 'การรักษา UA (treat)', 'ครั้ง', ['รักษา', 'ไม่รักษา', 'neg (ไม่ต้องรักษา)', 'ไม่ตรวจUA', 'ไม่ระบุผลUA', 'ไม่ระบุ'], treatCounts),
       buildGroup('vinfect', 'Vaginal inf. (vinfect)', 'ครั้ง', ['infect', 'ไม่infect', 'ไม่ระบุ'], vinfectCounts),
       buildGroup('pv', 'การตรวจ PV (pv)', 'ครั้ง', ['ทำ', 'ไม่ทำ', 'ไม่ระบุ'], pvCounts),
       buildGroup('treatinfect', 'การรักษา Vaginal inf. (treatinfect)', 'ครั้ง', ['รักษา', 'ไม่รักษา', 'ไม่ระบุ'], treatInfectCounts),

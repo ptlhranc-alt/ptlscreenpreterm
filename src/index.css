@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Sarabun", system-ui, sans-serif;
+  --font-sans: "Sarabun", system-ui, sans-serif;
+  --font-mono: "Sarabun", system-ui, sans-serif;
+
+  --color-blush-50: #fff6f9;
+  --color-blush-100: #fceaf1;
+  --color-blush-200: #f8d4e2;
+  --color-blush-300: #f2b0ca;
+  --color-blush-400: #e87fa9;
+  --color-blush-500: #d64d84;
+  --color-blush-600: #bc366b;
+  --color-blush-700: #9b2956;
+  --color-plum-900: #2f1f27;
+  --color-plum-700: #593f4c;
+  --color-plum-500: #7f6372;
+  --color-plum-400: #a08694;
+}
+
+@layer base {
+  html, body, button, input, select, textarea {
+    font-family: "Sarabun", system-ui, sans-serif;
+  }
+
+  html {
+    color: var(--color-plum-900);
+    background: linear-gradient(145deg, #fff5f8 0%, #fceef4 38%, #f8eef4 72%, #fff8fa 100%);
+    background-attachment: fixed;
+    min-height: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    min-height: 100vh;
+    background: transparent;
+    color: var(--color-plum-900);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: "Sarabun", system-ui, sans-serif;
+  }
+}
+
+.pastel-canvas {
+  background:
+    radial-gradient(ellipse 70% 55% at 12% 8%, rgba(252, 214, 229, 0.52) 0%, transparent 65%),
+    radial-gradient(ellipse 65% 50% at 88% 12%, rgba(244, 220, 238, 0.45) 0%, transparent 62%),
+    radial-gradient(ellipse 75% 60% at 50% 96%, rgba(253, 227, 236, 0.5) 0%, transparent 68%),
+    linear-gradient(155deg, #fff7fa 0%, #fdf0f5 45%, #f9eff6 100%);
+}
+
+.surface-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(242, 198, 216, 0.65);
+  box-shadow: 0 10px 30px -18px rgba(173, 52, 100, 0.16);
+}
+
+.btn-primary-gradient {
+  background: linear-gradient(135deg, #e56a9a 0%, #c84076 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -10px rgba(200, 64, 118, 0.55);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease;
+}
+
+.btn-primary-gradient:hover:not(:disabled) {
+  filter: brightness(1.03);
+  box-shadow: 0 10px 24px -10px rgba(200, 64, 118, 0.68);
+}
+
+.btn-primary-gradient:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary-gradient:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* SweetAlert2 pastel pink styling */
+.swal2-popup.preterm-swal {
+  font-family: var(--font-sans) !important;
+  border-radius: 24px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #fff7fa 100%) !important;
+  border: 1px solid #f6d3e2 !important;
+  box-shadow: 0 24px 60px -20px rgba(164, 48, 95, 0.28) !important;
+  color: #2f1f27 !important;
+}
+
+.swal2-title.preterm-swal-title {
+  font-family: var(--font-display) !important;
+  font-weight: 600 !important;
+  color: #2f1f27 !important;
+}
+
+.swal2-html-container.preterm-swal-text {
+  color: #593f4c !important;
+}
+
+.swal2-confirm.preterm-swal-confirm {
+  background: linear-gradient(135deg, #e56a9a 0%, #c84076 100%) !important;
+  border-radius: 12px !important;
+  font-family: var(--font-display) !important;
+  font-weight: 500 !important;
+  padding: 0.625rem 1.4rem !important;
+  box-shadow: 0 6px 16px -8px rgba(200, 64, 118, 0.6) !important;
+}
+
+.swal2-cancel.preterm-swal-cancel {
+  background: #f8ebf0 !important;
+  color: #6b4658 !important;
+  border-radius: 12px !important;
+  font-family: var(--font-display) !important;
+  font-weight: 500 !important;
+  padding: 0.625rem 1.4rem !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  html, body {
+    background: #ffffff !important;
+  }
+  .surface-card {
+    box-shadow: none !important;
+    border-color: #e5d5dc !important;
+    background: #ffffff !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

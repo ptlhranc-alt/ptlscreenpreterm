@@ -1,0 +1,6 @@
+{
+  "name": "คัดกรองPreTerm",
+  "description": "ระบบคัดกรองความเสี่ยงคลอดก่อนกำหนด ทะเบียนบุคคล ติดตาม UTI และรายงานสรุปผล เชื่อมต่อฐานข้อมูล Supabase",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

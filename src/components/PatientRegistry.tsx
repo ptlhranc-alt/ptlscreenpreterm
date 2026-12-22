@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, useRef, useEffect, type FormEvent } from 'react';
 import {
   Pencil,
   Plus,
@@ -9,6 +9,7 @@ import {
   Users,
   ArrowLeft,
   Save,
+  ChevronDown,
 } from 'lucide-react';
 import { supabase, formatDbError, isPermissionError } from '../lib/supabase';
 import { formatDateThai, getTodayISO, toDateInputValue } from '../lib/format';
@@ -19,10 +20,11 @@ import {
   showSaved,
   showSaving,
 } from '../lib/swal';
-import type { PatientRecord } from '../types';
+import type { HospitalRecord, PatientRecord } from '../types';
 
 interface PatientRegistryProps {
   patients: PatientRecord[];
+  hospitals: HospitalRecord[];
   loading: boolean;
   permissionError: boolean;
   onRefresh: () => Promise<void>;
@@ -37,6 +39,11 @@ interface PatientFormState {
   edc: string;
   notedate: string;
   totalresult: '' | 'pre term' | 'term';
+  hospname: string;
+  pregab: 'ติด' | 'ไม่ติด';
+  ppreterm: 'ใช่' | 'ไม่ใช่';
+  utrogestan: 'ได้' | 'ไม่ได้';
+  cerctaqe: 'ทำ' | 'ไม่ทำ';
 }
 
 const createEmptyForm = (): PatientFormState => ({
@@ -47,10 +54,16 @@ const createEmptyForm = (): PatientFormState => ({
   edc: '',
   notedate: getTodayISO(),
   totalresult: '',
+  hospname: '',
+  pregab: 'ไม่ติด',
+  ppreterm: 'ไม่ใช่',
+  utrogestan: 'ไม่ได้',
+  cerctaqe: 'ไม่ทำ',
 });
 
 export default function PatientRegistry({
   patients,
+  hospitals,
   loading,
   permissionError,
   onRefresh,
@@ -63,6 +76,29 @@ export default function PatientRegistry({
   const [form, setForm] = useState<PatientFormState>(createEmptyForm);
   const [saving, setSaving] = useState(false);
 
+  // Searchable hospital dropdown state (from tblhospital.hospital)
+  const [hospitalQuery, setHospitalQuery] = useState('');
+  const [hospitalDropdownOpen, setHospitalDropdownOpen] = useState(false);
+  const hospitalComboRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (hospitalComboRef.current && !hospitalComboRef.current.contains(event.target as Node)) {
+        setHospitalDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const matchingHospitals = useMemo(() => {
+    const q = hospitalQuery.trim().toLowerCase();
+    if (!q) return hospitals.slice(0, 60);
+    return hospitals
+      .filter((h) => String(h.hospital || '').toLowerCase().includes(q))
+      .slice(0, 60);
+  }, [hospitals, hospitalQuery]);
+
   const filteredPatients = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return patients.filter((p) => {
@@ -73,7 +109,8 @@ export default function PatientRegistry({
       return (
         String(p.hn || '').toLowerCase().includes(q) ||
         String(p.fname || '').toLowerCase().includes(q) ||
-        String(p.mobile || '').toLowerCase().includes(q)
+        String(p.mobile || '').toLowerCase().includes(q) ||
+        String(p.hospname || '').toLowerCase().includes(q)
       );
     });
   }, [patients, searchTerm, resultFilter]);
@@ -93,12 +130,15 @@ export default function PatientRegistry({
   const openAddForm = () => {
     setEditingRecord(null);
     setForm(createEmptyForm());
+    setHospitalQuery('');
+    setHospitalDropdownOpen(false);
     setViewMode('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openEditForm = (record: PatientRecord) => {
     setEditingRecord(record);
+    const hosp = String(record.hospname || '');
     setForm({
       hn: String(record.hn || ''),
       fname: String(record.fname || ''),
@@ -110,7 +150,14 @@ export default function PatientRegistry({
         record.totalresult === 'pre term' || record.totalresult === 'term'
           ? record.totalresult
           : '',
+      hospname: hosp,
+      pregab: record.pregab === 'ติด' ? 'ติด' : 'ไม่ติด',
+      ppreterm: record.ppreterm === 'ใช่' ? 'ใช่' : 'ไม่ใช่',
+      utrogestan: record.utrogestan === 'ได้' ? 'ได้' : 'ไม่ได้',
+      cerctaqe: record.cerctaqe === 'ทำ' ? 'ทำ' : 'ไม่ทำ',
     });
+    setHospitalQuery(hosp);
+    setHospitalDropdownOpen(false);
     setViewMode('form');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -119,6 +166,14 @@ export default function PatientRegistry({
     if (saving) return;
     setViewMode('list');
     setEditingRecord(null);
+    setHospitalDropdownOpen(false);
+  };
+
+  const selectHospital = (h: HospitalRecord) => {
+    const val = String(h.hospital || '');
+    setForm((prev) => ({ ...prev, hospname: val }));
+    setHospitalQuery(val);
+    setHospitalDropdownOpen(false);
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -145,6 +200,11 @@ export default function PatientRegistry({
       edc: form.edc || null,
       notedate: form.notedate || getTodayISO(),
       totalresult: form.totalresult || null,
+      hospname: (form.hospname || hospitalQuery).trim() || null,
+      pregab: form.pregab,
+      ppreterm: form.ppreterm,
+      utrogestan: form.utrogestan,
+      cerctaqe: form.cerctaqe,
     };
 
     setSaving(true);
@@ -236,9 +296,6 @@ export default function PatientRegistry({
               <h2 className="font-display text-2xl font-semibold text-[#2f1f27]">
                 {editingRecord ? 'แก้ไขข้อมูลทะเบียนบุคคล' : 'เพิ่มข้อมูลทะเบียนบุคคล'}
               </h2>
-              <p className="text-sm text-[#7f6372]">
-                บันทึกข้อมูลผู้รับบริการลงตาราง tblgen
-              </p>
             </div>
           </div>
 
@@ -253,9 +310,10 @@ export default function PatientRegistry({
         </div>
 
         <form onSubmit={handleSubmit} className="surface-card rounded-3xl p-6 sm:p-8 lg:p-10 space-y-8 w-full">
+          {/* Section 1: Basic Info */}
           <div className="space-y-5">
             <h3 className="text-base font-semibold text-[#9b2956] pb-2 border-b border-[#f4e2ea]">
-              ข้อมูลทั่วไปของผู้รับบริการ
+              1. ข้อมูลทั่วไปของผู้รับบริการ
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -320,12 +378,141 @@ export default function PatientRegistry({
                   className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
                 />
               </div>
+
+              {/* Searchable hospname combobox from tblhospital */}
+              <div className="relative" ref={hospitalComboRef}>
+                <label htmlFor="p-hospname" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  สถานที่ฝากครรภ์
+                </label>
+                <div className="relative">
+                  <input
+                    id="p-hospname"
+                    type="text"
+                    autoComplete="off"
+                    value={hospitalQuery}
+                    onFocus={() => setHospitalDropdownOpen(true)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setHospitalQuery(val);
+                      setForm((prev) => ({ ...prev, hospname: val }));
+                      setHospitalDropdownOpen(true);
+                    }}
+                    placeholder="พิมพ์ค้นหาสถานที่ฝากครรภ์..."
+                    className="w-full min-h-[48px] pl-4 pr-10 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                  />
+                  <ChevronDown className="w-4 h-4 text-[#a08694] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                {hospitalDropdownOpen && (
+                  <div className="absolute z-20 left-0 right-0 mt-1 max-h-60 overflow-y-auto rounded-xl bg-white border border-[#efd4df] shadow-lg">
+                    {matchingHospitals.length === 0 ? (
+                      <div className="px-4 py-3 text-sm text-[#8e7482]">
+                        {hospitals.length === 0
+                          ? 'ไม่พบข้อมูลใน tblhospital'
+                          : 'ไม่พบสถานที่ฝากครรภ์ที่ตรงกับคำค้นหา'}
+                      </div>
+                    ) : (
+                      matchingHospitals.map((h, idx) => (
+                        <button
+                          key={`${h.hospital}-${idx}`}
+                          type="button"
+                          onClick={() => selectHospital(h)}
+                          className="w-full text-left px-4 py-2.5 hover:bg-[#fff3f8] border-b border-[#f7e9ef] last:border-b-0 flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <span className="text-sm text-[#2f1f27] truncate">{h.hospital}</span>
+                          {h.type && (
+                            <span className="text-xs text-[#9b2956] shrink-0">{h.type}</span>
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
+          {/* Section 2: Risk Factors & Medications */}
           <div className="space-y-5">
             <h3 className="text-base font-semibold text-[#9b2956] pb-2 border-b border-[#f4e2ea]">
-              ข้อมูลกำหนดคลอดและผลการคลอด
+              2. ข้อมูลความเสี่ยงและการดูแลรักษา
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div>
+                <label htmlFor="p-pregab" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  ท้องติด
+                </label>
+                <select
+                  id="p-pregab"
+                  value={form.pregab}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, pregab: e.target.value as 'ติด' | 'ไม่ติด' }))
+                  }
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                >
+                  <option value="ไม่ติด">ไม่ติด</option>
+                  <option value="ติด">ติด</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="p-ppreterm" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  Previous Preterm
+                </label>
+                <select
+                  id="p-ppreterm"
+                  value={form.ppreterm}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, ppreterm: e.target.value as 'ใช่' | 'ไม่ใช่' }))
+                  }
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                >
+                  <option value="ไม่ใช่">ไม่ใช่</option>
+                  <option value="ใช่">ใช่</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="p-utrogestan" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  Utrogesta
+                </label>
+                <select
+                  id="p-utrogestan"
+                  value={form.utrogestan}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, utrogestan: e.target.value as 'ได้' | 'ไม่ได้' }))
+                  }
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                >
+                  <option value="ไม่ได้">ไม่ได้</option>
+                  <option value="ได้">ได้</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="p-cerctaqe" className="block text-sm font-medium text-[#593f4c] mb-1.5">
+                  Cerctaqe
+                </label>
+                <select
+                  id="p-cerctaqe"
+                  value={form.cerctaqe}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, cerctaqe: e.target.value as 'ทำ' | 'ไม่ทำ' }))
+                  }
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-base text-[#2f1f27] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
+                >
+                  <option value="ไม่ทำ">ไม่ทำ</option>
+                  <option value="ทำ">ทำ</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: EDC & Delivery Result */}
+          <div className="space-y-5">
+            <h3 className="text-base font-semibold text-[#9b2956] pb-2 border-b border-[#f4e2ea]">
+              3. ข้อมูลกำหนดคลอดและผลการคลอด
             </h3>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -466,7 +653,7 @@ export default function PatientRegistry({
               type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="ค้นหา HN, ชื่อ-นามสกุล หรือเบอร์ติดต่อ..."
+              placeholder="ค้นหา HN, ชื่อ-นามสกุล, เบอร์ติดต่อ หรือสถานที่ฝากครรภ์..."
               className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#fffafd] border border-[#efd4df] text-sm text-[#2f1f27] placeholder-[#a08694] focus:outline-none focus:ring-2 focus:ring-[#e56a9a]/35 focus:border-[#d64d84]"
             />
           </div>
@@ -529,43 +716,68 @@ export default function PatientRegistry({
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto -mx-2 px-2">
+            <div className="hidden lg:block overflow-x-auto -mx-2 px-2">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[#f0dae3] text-xs font-medium text-[#7f6372]">
-                    <th className="py-3 px-3 whitespace-nowrap">HN</th>
-                    <th className="py-3 px-3 whitespace-nowrap">ชื่อ-นามสกุล</th>
-                    <th className="py-3 px-3 text-right whitespace-nowrap">อายุ</th>
-                    <th className="py-3 px-3 whitespace-nowrap">เบอร์ติดต่อ</th>
-                    <th className="py-3 px-3 whitespace-nowrap">EDC</th>
-                    <th className="py-3 px-3 whitespace-nowrap">วันที่บันทึก</th>
-                    <th className="py-3 px-3 whitespace-nowrap">สรุปคลอด</th>
-                    <th className="py-3 px-3 text-right whitespace-nowrap">จัดการ</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">HN</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">ชื่อ-นามสกุล</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap">อายุ</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">สถานที่ฝากครรภ์</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">ท้องติด</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Prev. Preterm</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Utrogesta</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Cerctaqe</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">EDC</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">สรุปคลอด</th>
+                    <th className="py-3 px-2.5 text-right whitespace-nowrap">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#f6e7ee] text-sm">
+                <tbody className="divide-y divide-[#f6e7ee] text-[13px]">
                   {filteredPatients.map((p) => (
                     <tr
                       key={p.id !== undefined ? `id-${p.id}` : `hn-${p.hn}`}
                       className="hover:bg-[#fff7fa] transition-colors"
                     >
-                      <td className="py-3 px-3 text-[13px] font-medium text-[#9b2956] tabular-nums whitespace-nowrap">
+                      <td className="py-3 px-2.5 font-medium text-[#9b2956] tabular-nums whitespace-nowrap">
                         {p.hn}
                       </td>
-                      <td className="py-3 px-3 font-medium text-[#2f1f27]">{p.fname}</td>
-                      <td className="py-3 px-3 text-right tabular-nums text-[#593f4c]">
+                      <td className="py-3 px-2.5">
+                        <div className="font-medium text-[#2f1f27]">{p.fname}</div>
+                        <div className="text-[11px] text-[#8e7482] tabular-nums">
+                          {p.mobile || '—'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-2.5 text-right tabular-nums text-[#593f4c]">
                         {p.age !== null && p.age !== undefined && p.age !== '' ? `${p.age}` : '—'}
                       </td>
-                      <td className="py-3 px-3 text-[13px] text-[#593f4c] tabular-nums whitespace-nowrap">
-                        {p.mobile || '—'}
+                      <td className="py-3 px-2.5 text-[#593f4c]">
+                        {p.hospname || '—'}
                       </td>
-                      <td className="py-3 px-3 tabular-nums text-[#593f4c] whitespace-nowrap">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <span className={p.pregab === 'ติด' ? 'font-semibold text-[#c83e63]' : 'text-[#593f4c]'}>
+                          {p.pregab || 'ไม่ติด'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <span className={p.ppreterm === 'ใช่' ? 'font-semibold text-[#c83e63]' : 'text-[#593f4c]'}>
+                          {p.ppreterm || 'ไม่ใช่'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <span className={p.utrogestan === 'ได้' ? 'font-medium text-[#1e846b]' : 'text-[#593f4c]'}>
+                          {p.utrogestan || 'ไม่ได้'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <span className={p.cerctaqe === 'ทำ' ? 'font-medium text-[#1e846b]' : 'text-[#593f4c]'}>
+                          {p.cerctaqe || 'ไม่ทำ'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-2.5 tabular-nums text-[#593f4c] whitespace-nowrap">
                         {formatDateThai(p.edc)}
                       </td>
-                      <td className="py-3 px-3 tabular-nums text-[#7f6372] whitespace-nowrap">
-                        {formatDateThai(p.notedate)}
-                      </td>
-                      <td className="py-3 px-3 whitespace-nowrap">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
                         {p.totalresult === 'pre term' ? (
                           <span className="text-xs font-semibold text-[#c83e63]">pre term</span>
                         ) : p.totalresult === 'term' ? (
@@ -574,8 +786,8 @@ export default function PatientRegistry({
                           <span className="text-xs text-[#a08694]">ยังไม่ระบุ</span>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="py-3 px-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-0.5">
                           <button
                             type="button"
                             onClick={() => openEditForm(p)}
@@ -600,8 +812,8 @@ export default function PatientRegistry({
               </table>
             </div>
 
-            {/* Mobile Card List */}
-            <div className="md:hidden divide-y divide-[#f3e1e9]">
+            {/* Mobile & Tablet Card List */}
+            <div className="lg:hidden divide-y divide-[#f3e1e9]">
               {filteredPatients.map((p) => (
                 <div
                   key={p.id !== undefined ? `m-id-${p.id}` : `m-hn-${p.hn}`}
@@ -648,6 +860,21 @@ export default function PatientRegistry({
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#593f4c] tabular-nums">
+                    {p.hospname && (
+                      <>
+                        <span>ฝากครรภ์: {p.hospname}</span>
+                        <span aria-hidden="true">·</span>
+                      </>
+                    )}
+                    <span>ท้องติด: {p.pregab || 'ไม่ติด'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Prev. Preterm: {p.ppreterm || 'ไม่ใช่'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Utrogesta: {p.utrogestan || 'ไม่ได้'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>Cerctaqe: {p.cerctaqe || 'ไม่ทำ'}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7f6372] tabular-nums">
                     <span>โทร: {p.mobile || '—'}</span>

@@ -175,7 +175,7 @@ export default function DbSetupPanel({ onRefreshData }: DbSetupPanelProps) {
             ตั้งค่าสิทธิ์ฐานข้อมูล Supabase
           </h2>
           <p className="mt-1 text-sm text-[#7f6372]">
-            เปิดสิทธิ์เข้าถึง schema, ตาราง tblgen / tblscreenpre และตั้งค่า Row Level Security (RLS) Policy
+            เปิดสิทธิ์เข้าถึง schema, ตาราง tbltacl / tblgen / tblscreenpre และตั้งค่า Row Level Security (RLS) Policy
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -272,7 +272,7 @@ export default function DbSetupPanel({ onRefreshData }: DbSetupPanelProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
             <h3 className="font-display text-base font-semibold text-[#2f1f27]">
-              1. เปิดสิทธิ์เข้าถึง Schema และตาราง tblgen, tblscreenpre (เพิ่ม ลบ แก้ไข ค้นหา)
+              1. เปิดสิทธิ์เข้าถึง Schema, ตาราง tbltacl / tblgen / tblscreenpre และเพิ่มคอลัมน์ใหม่
             </h3>
             <p className="text-xs text-[#7f6372] mt-0.5">
               นำไปรันใน Supabase Dashboard → SQL Editor → New query → Run
@@ -297,7 +297,7 @@ export default function DbSetupPanel({ onRefreshData }: DbSetupPanelProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
             <h3 className="font-display text-base font-semibold text-[#2f1f27]">
-              2. ตั้งค่า Row Level Security (RLS) Policy สำหรับตาราง tblgen, tblscreenpre
+              2. ตั้งค่า Row Level Security (RLS) Policy สำหรับตาราง tbltacl
             </h3>
             <p className="text-xs text-[#7f6372] mt-0.5">
               เปิดใช้งาน RLS และสร้าง Policy สำหรับ SELECT, INSERT, UPDATE และ DELETE

@@ -27,6 +27,26 @@ export function generateIdPreterm(hn: string, visitdate: string | null | undefin
   return `${cleanHn}-${yy}${mm}${dd}`;
 }
 
+export function generateIdTacl(date: Date = new Date()): string {
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mi = String(date.getMinutes()).padStart(2, '0');
+  const ss = String(date.getSeconds()).padStart(2, '0');
+  return `${mm}${dd}${hh}${mi}${ss}`;
+}
+
+export function evaluateCervicalLength(
+  rawValue: string | number | null | undefined,
+): 'ปกติ' | 'สั้น' | 'ไม่ตรวจ' {
+  if (rawValue === null || rawValue === undefined) return 'ไม่ตรวจ';
+  const trimmed = String(rawValue).trim();
+  if (trimmed === '') return 'ไม่ตรวจ';
+  const num = Number(trimmed);
+  if (Number.isNaN(num)) return 'ไม่ตรวจ';
+  return num >= 2.5 ? 'ปกติ' : 'สั้น';
+}
+
 export function formatDateThai(dateStr: string | null | undefined): string {
   if (!dateStr) return '—';
   const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);

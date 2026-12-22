@@ -37,10 +37,13 @@ export function formatDbError(error: unknown): string {
     return 'ฐานข้อมูลปฏิเสธสิทธิ์การเข้าถึง (Error 42501) กรุณารันคำสั่ง SQL เปิดสิทธิ์และตั้งค่า RLS ใน Supabase SQL Editor';
   }
   if (err.code === '23505') {
-    return 'ข้อมูลซ้ำในระบบ (รหัสนี้มีอยู่แล้ว) กรุณาตรวจสอบ HN หรือรหัส idpreterm อีกครั้ง';
+    return 'ข้อมูลซ้ำในระบบ (รหัสนี้มีอยู่แล้ว) กรุณาตรวจสอบข้อมูลอีกครั้ง';
   }
   if (err.code === '42P01') {
-    return 'ไม่พบตารางในฐานข้อมูล Supabase กรุณาตรวจสอบชื่อตาราง tblgen, tblscreenpre หรือ tbllogin';
+    return 'ไม่พบตารางในฐานข้อมูล Supabase กรุณาตรวจสอบชื่อตาราง tblgen, tblscreenpre, tbltacl หรือ tbllogin';
+  }
+  if (err.code === 'PGRST204' || err.code === '42703') {
+    return 'ไม่พบบางคอลัมน์ในฐานข้อมูล กรุณารันคำสั่ง ALTER TABLE เพิ่มคอลัมน์ใหม่ใน Supabase SQL Editor (ดูได้ในเมนูตั้งค่าสิทธิ์ DB)';
   }
   return err.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล';
 }
@@ -49,6 +52,8 @@ export async function checkTablesHealth(): Promise<TableHealth[]> {
   const tables: Array<{ name: string; column: string }> = [
     { name: 'tblgen', column: 'hn' },
     { name: 'tblscreenpre', column: 'idpreterm' },
+    { name: 'tbltacl', column: 'idtacl' },
+    { name: 'tblhospital', column: 'hospital' },
     { name: 'tbllogin', column: 'username' },
   ];
 
@@ -84,49 +89,42 @@ export async function checkTablesHealth(): Promise<TableHealth[]> {
   return results;
 }
 
-export const SQL_GRANT_ACCESS = `-- 1. เปิดสิทธิ์เข้าถึง Schema public และตาราง tblgen, tblscreenpre (เพิ่ม ลบ แก้ไข ค้นหา)
+export const SQL_GRANT_ACCESS = `-- 1. เปิดสิทธิ์เข้าถึง Schema public และตาราง tbltacl, tblgen, tblscreenpre (เพิ่ม ลบ แก้ไข ค้นหา)
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tbltacl TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tblgen TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tblscreenpre TO anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.tbllogin TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tbllogin TO anon, authenticated;
+GRANT SELECT ON TABLE public.tblhospital TO anon, authenticated;
 
 -- เปิดสิทธิ์ใช้งาน Sequence สำหรับคอลัมน์ Auto-Increment (ถ้ามี)
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;`;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
-export const SQL_RLS_POLICY = `-- 2. ตั้งค่า Row Level Security (RLS) Policy สำหรับตาราง tblgen และ tblscreenpre
-ALTER TABLE public.tblgen ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.tblscreenpre ENABLE ROW LEVEL SECURITY;
+-- เพิ่มคอลัมน์ใหม่ใน tblgen (กรณีที่ยังไม่มีคอลัมน์เหล่านี้)
+ALTER TABLE public.tblgen
+  ADD COLUMN IF NOT EXISTS hospname text,
+  ADD COLUMN IF NOT EXISTS pregab text DEFAULT 'ไม่ติด',
+  ADD COLUMN IF NOT EXISTS ppreterm text DEFAULT 'ไม่ใช่',
+  ADD COLUMN IF NOT EXISTS utrogestan text DEFAULT 'ไม่ได้',
+  ADD COLUMN IF NOT EXISTS cerctaqe text DEFAULT 'ไม่ทำ';`;
 
--- ลบ Policy เก่าชื่อซ้ำ (ถ้ามี)
-DROP POLICY IF EXISTS "tblgen_select_policy" ON public.tblgen;
-DROP POLICY IF EXISTS "tblgen_insert_policy" ON public.tblgen;
-DROP POLICY IF EXISTS "tblgen_update_policy" ON public.tblgen;
-DROP POLICY IF EXISTS "tblgen_delete_policy" ON public.tblgen;
+export const SQL_RLS_POLICY = `-- 2. ตั้งค่า Row Level Security (RLS) Policy สำหรับตาราง tbltacl (และตารางหลัก)
+ALTER TABLE public.tbltacl ENABLE ROW LEVEL SECURITY;
 
-DROP POLICY IF EXISTS "tblscreenpre_select_policy" ON public.tblscreenpre;
-DROP POLICY IF EXISTS "tblscreenpre_insert_policy" ON public.tblscreenpre;
-DROP POLICY IF EXISTS "tblscreenpre_update_policy" ON public.tblscreenpre;
-DROP POLICY IF EXISTS "tblscreenpre_delete_policy" ON public.tblscreenpre;
+DROP POLICY IF EXISTS "tbltacl_select_policy" ON public.tbltacl;
+DROP POLICY IF EXISTS "tbltacl_insert_policy" ON public.tbltacl;
+DROP POLICY IF EXISTS "tbltacl_update_policy" ON public.tbltacl;
+DROP POLICY IF EXISTS "tbltacl_delete_policy" ON public.tbltacl;
 
--- Policy สำหรับตาราง tblgen (ทะเบียนบุคคล)
-CREATE POLICY "tblgen_select_policy" ON public.tblgen
+-- Policy สำหรับตาราง tbltacl (ตรวจ TACL)
+CREATE POLICY "tbltacl_select_policy" ON public.tbltacl
   FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "tblgen_insert_policy" ON public.tblgen
+CREATE POLICY "tbltacl_insert_policy" ON public.tbltacl
   FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "tblgen_update_policy" ON public.tblgen
+CREATE POLICY "tbltacl_update_policy" ON public.tbltacl
   FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "tblgen_delete_policy" ON public.tblgen
-  FOR DELETE TO anon, authenticated USING (true);
-
--- Policy สำหรับตาราง tblscreenpre (ติดตาม UTI)
-CREATE POLICY "tblscreenpre_select_policy" ON public.tblscreenpre
-  FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "tblscreenpre_insert_policy" ON public.tblscreenpre
-  FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "tblscreenpre_update_policy" ON public.tblscreenpre
-  FOR UPDATE TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "tblscreenpre_delete_policy" ON public.tblscreenpre
+CREATE POLICY "tbltacl_delete_policy" ON public.tbltacl
   FOR DELETE TO anon, authenticated USING (true);`;
 
 export const SQL_ALL_COMBINED = `${SQL_GRANT_ACCESS}\n\n${SQL_RLS_POLICY}`;

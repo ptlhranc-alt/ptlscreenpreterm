@@ -8,15 +8,26 @@ import {
   HeartPulse,
   Menu,
   X,
+  Activity,
+  FileBarChart2,
 } from 'lucide-react';
 import { supabase, isPermissionError } from './lib/supabase';
 import { showToast } from './lib/swal';
 import AuthScreen from './components/AuthScreen';
 import PatientRegistry from './components/PatientRegistry';
 import UtiTracking from './components/UtiTracking';
+import TaclTracking from './components/TaclTracking';
 import ReportsDashboard from './components/ReportsDashboard';
+import TaclReports from './components/TaclReports';
 import DbSetupPanel from './components/DbSetupPanel';
-import type { AppTab, PatientRecord, ScreeningRecord, UserSession } from './types';
+import type {
+  AppTab,
+  HospitalRecord,
+  PatientRecord,
+  ScreeningRecord,
+  TaclRecord,
+  UserSession,
+} from './types';
 
 const SESSION_KEY = 'preterm_user_session_v1';
 
@@ -40,7 +51,9 @@ function readStoredSession(): UserSession | null {
 const NAV_ITEMS: Array<{ id: AppTab; label: string; description: string; icon: typeof Users }> = [
   { id: 'patients', label: 'ทะเบียนบุคคล', description: 'เพิ่ม ลบ แก้ไข และค้นหาข้อมูล tblgen', icon: Users },
   { id: 'uti', label: 'ติดตามUTI', description: 'คัดกรอง UA, Vaginal inf. และ PV', icon: Stethoscope },
+  { id: 'tacl', label: 'ตรวจTACL', description: 'บันทึกและแปลผล TACL / TVCL (tbltacl)', icon: Activity },
   { id: 'reports', label: 'รายงานสรุปผล', description: 'กราฟและตารางสรุปตามช่วง visitdate', icon: BarChart3 },
+  { id: 'tacl_reports', label: 'รายงานผลTACL', description: 'กราฟและตารางสรุปตามช่วง servdate', icon: FileBarChart2 },
   { id: 'dbsetup', label: 'ตั้งค่าสิทธิ์ DB', description: 'ต้องใช้รหัสผ่านสำหรับผู้ดูแลระบบ', icon: ShieldCheck },
 ];
 
@@ -50,11 +63,17 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [patients, setPatients] = useState<PatientRecord[]>([]);
+  const [hospitals, setHospitals] = useState<HospitalRecord[]>([]);
   const [screenings, setScreenings] = useState<ScreeningRecord[]>([]);
+  const [taclRecords, setTaclRecords] = useState<TaclRecord[]>([]);
+
   const [loadingPatients, setLoadingPatients] = useState(false);
   const [loadingScreenings, setLoadingScreenings] = useState(false);
+  const [loadingTacl, setLoadingTacl] = useState(false);
+
   const [patientsPermError, setPatientsPermError] = useState(false);
   const [screeningsPermError, setScreeningsPermError] = useState(false);
+  const [taclPermError, setTaclPermError] = useState(false);
 
   const loadPatients = useCallback(async () => {
     setLoadingPatients(true);
@@ -74,6 +93,16 @@ export default function App() {
       setPatients((data || []) as PatientRecord[]);
     } finally {
       setLoadingPatients(false);
+    }
+  }, []);
+
+  const loadHospitals = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('tblhospital')
+      .select('hospital, type')
+      .order('hospital', { ascending: true });
+    if (!error && data) {
+      setHospitals(data as HospitalRecord[]);
     }
   }, []);
 
@@ -98,9 +127,30 @@ export default function App() {
     }
   }, []);
 
+  const loadTacl = useCallback(async () => {
+    setLoadingTacl(true);
+    try {
+      const { data, error } = await supabase
+        .from('tbltacl')
+        .select('*')
+        .order('servdate', { ascending: false });
+
+      if (error) {
+        if (isPermissionError(error)) {
+          setTaclPermError(true);
+        }
+        return;
+      }
+      setTaclPermError(false);
+      setTaclRecords((data || []) as TaclRecord[]);
+    } finally {
+      setLoadingTacl(false);
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
-    await Promise.all([loadPatients(), loadScreenings()]);
-  }, [loadPatients, loadScreenings]);
+    await Promise.all([loadPatients(), loadHospitals(), loadScreenings(), loadTacl()]);
+  }, [loadPatients, loadHospitals, loadScreenings, loadTacl]);
 
   useEffect(() => {
     if (session) {
@@ -143,9 +193,12 @@ export default function App() {
     setSession(null);
     setMenuOpen(false);
     setPatients([]);
+    setHospitals([]);
     setScreenings([]);
+    setTaclRecords([]);
     setPatientsPermError(false);
     setScreeningsPermError(false);
+    setTaclPermError(false);
     void showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
   };
 
@@ -231,7 +284,7 @@ export default function App() {
           {/* Drawer Panel */}
           <aside
             id="hamburger-drawer"
-            className="relative z-10 w-[300px] max-w-[85vw] h-full bg-gradient-to-b from-white via-[#fff9fb] to-[#fceef4] border-r border-[#f2d6e3] shadow-2xl flex flex-col justify-between p-5"
+            className="relative z-10 w-[300px] max-w-[85vw] h-full bg-gradient-to-b from-white via-[#fff9fb] to-[#fceef4] border-r border-[#f2d6e3] shadow-2xl flex flex-col justify-between p-5 overflow-y-auto"
           >
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#f4e2ea]">
@@ -258,7 +311,7 @@ export default function App() {
                 </button>
               </div>
 
-              <nav className="space-y-2" aria-label="รายการเมนู">
+              <nav className="space-y-1.5" aria-label="รายการเมนู">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -267,7 +320,7 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => navigateTo(item.id)}
-                      className={`w-full min-h-[54px] px-4 py-2.5 rounded-2xl text-left flex items-center gap-3.5 transition-colors cursor-pointer ${
+                      className={`w-full min-h-[52px] px-4 py-2.5 rounded-2xl text-left flex items-center gap-3.5 transition-colors cursor-pointer ${
                         isActive
                           ? 'bg-gradient-to-r from-[#fce5ee] to-[#f7ecf6] text-[#9b2956] border border-[#f2cbd9]'
                           : 'text-[#593f4c] hover:bg-[#fff3f8] border border-transparent'
@@ -292,7 +345,7 @@ export default function App() {
               </nav>
             </div>
 
-            <div className="pt-4 border-t border-[#f2dce5] space-y-3">
+            <div className="pt-4 mt-4 border-t border-[#f2dce5] space-y-3">
               <div className="px-2">
                 <p className="text-sm font-semibold text-[#2f1f27] truncate">{session.fullname}</p>
                 <p className="text-xs text-[#7f6372] truncate mt-0.5">
@@ -317,6 +370,7 @@ export default function App() {
         {activeTab === 'patients' && (
           <PatientRegistry
             patients={patients}
+            hospitals={hospitals}
             loading={loadingPatients}
             permissionError={patientsPermError}
             onRefresh={loadPatients}
@@ -335,11 +389,30 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'tacl' && (
+          <TaclTracking
+            records={taclRecords}
+            patients={patients}
+            loading={loadingTacl}
+            permissionError={taclPermError}
+            onRefresh={refreshAll}
+            onOpenDbSetup={() => navigateTo('dbsetup')}
+          />
+        )}
+
         {activeTab === 'reports' && (
           <ReportsDashboard
             patients={patients}
             screenings={screenings}
             permissionError={patientsPermError || screeningsPermError}
+            onOpenDbSetup={() => navigateTo('dbsetup')}
+          />
+        )}
+
+        {activeTab === 'tacl_reports' && (
+          <TaclReports
+            records={taclRecords}
+            permissionError={taclPermError}
             onOpenDbSetup={() => navigateTo('dbsetup')}
           />
         )}

@@ -10,6 +10,7 @@ import {
   X,
   Activity,
   FileBarChart2,
+  CalendarClock,
 } from 'lucide-react';
 import { supabase, isPermissionError } from './lib/supabase';
 import { showToast } from './lib/swal';
@@ -19,6 +20,7 @@ import UtiTracking from './components/UtiTracking';
 import TaclTracking from './components/TaclTracking';
 import ReportsDashboard from './components/ReportsDashboard';
 import TaclReports from './components/TaclReports';
+import EdcReport from './components/EdcReport';
 import DbSetupPanel from './components/DbSetupPanel';
 import type {
   AppTab,
@@ -54,6 +56,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string; description: string; icon: t
   { id: 'tacl', label: 'ตรวจTACL', description: 'บันทึกและแปลผล TACL / TVCL (tbltacl)', icon: Activity },
   { id: 'reports', label: 'รายงานสรุปผล', description: 'กราฟและตารางสรุปตามช่วง visitdate', icon: BarChart3 },
   { id: 'tacl_reports', label: 'รายงานผลTACL', description: 'กราฟและตารางสรุปตามช่วง servdate', icon: FileBarChart2 },
+  { id: 'edc_reports', label: 'รายงานEDC', description: 'รายชื่อตามช่วงวันที่ edc และส่งออก .xlsx', icon: CalendarClock },
   { id: 'dbsetup', label: 'ตั้งค่าสิทธิ์ DB', description: 'ต้องใช้รหัสผ่านสำหรับผู้ดูแลระบบ', icon: ShieldCheck },
 ];
 
@@ -413,6 +416,14 @@ export default function App() {
           <TaclReports
             records={taclRecords}
             permissionError={taclPermError}
+            onOpenDbSetup={() => navigateTo('dbsetup')}
+          />
+        )}
+
+        {activeTab === 'edc_reports' && (
+          <EdcReport
+            patients={patients}
+            permissionError={patientsPermError}
             onOpenDbSetup={() => navigateTo('dbsetup')}
           />
         )}

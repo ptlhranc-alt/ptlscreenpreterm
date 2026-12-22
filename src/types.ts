@@ -1,4 +1,11 @@
-export type AppTab = 'patients' | 'uti' | 'tacl' | 'reports' | 'tacl_reports' | 'dbsetup';
+export type AppTab =
+  | 'patients'
+  | 'uti'
+  | 'tacl'
+  | 'reports'
+  | 'tacl_reports'
+  | 'edc_reports'
+  | 'dbsetup';
 
 export interface UserSession {
   username: string;
